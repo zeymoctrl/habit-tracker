@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fb">
+  <title>Шаг за шагом</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--tg-theme-text-color, #202534);
+      background: var(--tg-theme-bg-color, #f4f6fb);
+      --muted: var(--tg-theme-hint-color, #7d8494);
+      --accent: var(--tg-theme-button-color, #5478e8);
+      --card: var(--tg-theme-secondary-bg-color, #fff);
+      --line: #e9ebf1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: max(24px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom));
+    }
+
+    main {
+      width: min(100%, 480px);
+      margin: 0 auto;
+    }
+
+    h1, h2, p {
+      margin-top: 0;
+    }
+
+    .date {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-transform: capitalize;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(2rem, 8vw, 2.7rem);
+      letter-spacing: -0.06em;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .progress-card, .habit-card, .empty-state {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--card);
+      box-shadow: 0 8px 26px #2025340a;
+    }
+
+    .progress-card {
+      margin-bottom: 24px;
+      padding: 18px;
+    }
+
+    .progress-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .progress-count {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .progress-track {
+      height: 9px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 180ms ease;
+    }
+
+    .completion-message {
+      margin: 14px 0 0;
+      color: var(--accent);
+      font-size: 1.2rem;
+      font-weight: 850;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    h2 {
+      margin-bottom: 0;
+      font-size: 1.15rem;
+    }
+
+    .habit-list {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .habit-card {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .check-button {
+      width: 42px;
+      height: 42px;
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      background: transparent;
+      color: transparent;
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.35rem;
+      font-weight: 800;
+      transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .check-button:active {
+      transform: scale(0.94);
+    }
+
+    .check-button.is-done {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--tg-theme-button-text-color, #fff);
+    }
+
+    .habit-name {
+      overflow-wrap: anywhere;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .habit-streak {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .delete-button {
+      min-width: 36px;
+      min-height: 36px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.2rem;
+    }
+
+    .delete-button:hover {
+      background: #e94d4d12;
+      color: #d94343;
+    }
+
+    .add-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 9px;
+      margin-top: 20px;
+    }
+
+    .habit-input {
+      width: 100%;
+      min-width: 0;
+      min-height: 48px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+      font-size: 0.92rem;
+    }
+
+    .habit-input:focus-visible, button:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      outline-offset: 2px;
+    }
+
+    .add-button {
+      min-height: 48px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--tg-theme-button-text-color, #fff);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .empty-state {
+      padding: 24px 18px;
+      color: var(--muted);
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .empty-state p {
+      margin-bottom: 0;
+    }
+
+    .notice {
+      min-height: 1.4em;
+      margin: 10px 2px 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="date" id="today"></p>
+    <h1>Шаг за шагом</h1>
+    <p class="subtitle">Маленькие действия каждый день складываются в большие перемены.</p>
+
+    <section class="progress-card" aria-label="Прогресс за сегодня">
+      <div class="progress-heading">
+        <span>Сегодня</span>
+        <span class="progress-count" id="progress-count">0 из 0</span>
+      </div>
+      <div
+        class="progress-track"
+        id="progress-track"
+        role="progressbar"
+        aria-label="Выполненные привычки"
+        aria-valuemin="0"
+        aria-valuemax="0"
+        aria-valuenow="0"
+      >
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <p class="completion-message" id="completion-message" role="status" aria-live="polite" hidden>
+        МОЛОДЕЦ!
+      </p>
+    </section>
+
+    <section aria-labelledby="habits-heading">
+      <div class="section-heading">
+        <h2 id="habits-heading">Мои привычки</h2>
+      </div>
+      <div class="habit-list" id="habit-list"></div>
+      <form class="add-form" id="add-form">
+        <label for="habit-input" hidden>Название новой привычки</label>
+        <input
+          class="habit-input"
+          id="habit-input"
+          name="habit"
+          type="text"
+          maxlength="60"
+          placeholder="Например, почитать 10 минут"
+          autocomplete="off"
+          required
+        >
+        <button class="add-button" type="submit">Добавить</button>
+      </form>
+      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "habit-tracker-v1";
+    const today = toDateKey(new Date());
+    const listElement = document.querySelector("#habit-list");
+    const formElement = document.querySelector("#add-form");
+    const inputElement = document.querySelector("#habit-input");
+    const noticeElement = document.querySelector("#notice");
+    const progressCountElement = document.querySelector("#progress-count");
+    const progressTrackElement = document.querySelector("#progress-track");
+    const progressFillElement = document.querySelector("#progress-fill");
+    const completionMessageElement = document.querySelector("#completion-message");
+    let habits = loadHabits();
+
+    document.querySelector("#today").textContent = new Intl.DateTimeFormat("ru-RU", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(new Date());
+
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    function toDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function loadHabits() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return [];
+
+      try {
+        const parsed = JSON.parse(saved);
+        if (!Array.isArray(parsed)) throw new Error("Некорректный формат данных");
+        return parsed.filter((habit) =>
+          habit &&
+          typeof habit.id === "string" &&
+          typeof habit.name === "string" &&
+          Array.isArray(habit.completedDates) &&
+          habit.completedDates.every((date) => typeof date === "string")
+        );
+      } catch {
+        noticeElement.textContent = "Не удалось прочитать сохранённые данные. Добавь привычки заново.";
+        return [];
+      }
+    }
+
+    function saveHabits() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+        noticeElement.textContent = "";
+      } catch {
+        noticeElement.textContent = "Не получилось сохранить изменения на этом устройстве.";
+      }
+    }
+
+    function getStreak(habit) {
+      const completed = new Set(habit.completedDates);
+      let cursor = today;
+      if (!completed.has(cursor)) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        cursor = toDateKey(yesterday);
+      }
+
+      let streak = 0;
+      while (completed.has(cursor)) {
+        streak += 1;
+        const previousDay = new Date(`${cursor}T12:00:00`);
+        previousDay.setDate(previousDay.getDate() - 1);
+        cursor = toDateKey(previousDay);
+      }
+      return streak;
+    }
+
+    function formatDayCount(count) {
+      const pluralForm = new Intl.PluralRules("ru-RU").select(count);
+      const unit = pluralForm === "one" ? "день" : pluralForm === "few" ? "дня" : "дней";
+      return `${count} ${unit}`;
+    }
+
+    function render() {
+      listElement.replaceChildren();
+
+      if (habits.length === 0) {
+        const emptyState = document.createElement("div");
+        emptyState.className = "empty-state";
+        const message = document.createElement("p");
+        message.textContent = "Пока привычек нет. Добавь первую — и отмечай её каждый день.";
+        emptyState.append(message);
+        listElement.append(emptyState);
+      }
+
+      for (const habit of habits) {
+        const isDone = habit.completedDates.includes(today);
+        const card = document.createElement("article");
+        card.className = "habit-card";
+
+        const checkButton = document.createElement("button");
+        checkButton.className = `check-button${isDone ? " is-done" : ""}`;
+        checkButton.type = "button";
+        checkButton.textContent = isDone ? "✓" : "";
+        checkButton.setAttribute("aria-label", isDone
+          ? `Снять отметку: ${habit.name}`
+          : `Отметить выполненной: ${habit.name}`);
+        checkButton.setAttribute("aria-pressed", String(isDone));
+        checkButton.addEventListener("click", () => toggleHabit(habit.id));
+
+        const details = document.createElement("div");
+        const name = document.createElement("div");
+        name.className = "habit-name";
+        name.textContent = habit.name;
+        const streak = document.createElement("div");
+        streak.className = "habit-streak";
+        streak.textContent = `🔥 ${formatDayCount(getStreak(habit))} подряд`;
+        details.append(name, streak);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.type = "button";
+        deleteButton.textContent = "×";
+        deleteButton.setAttribute("aria-label", `Удалить привычку: ${habit.name}`);
+        deleteButton.addEventListener("click", () => deleteHabit(habit.id));
+
+        card.append(checkButton, details, deleteButton);
+        listElement.append(card);
+      }
+
+      const completedCount = habits.filter((habit) => habit.completedDates.includes(today)).length;
+      completionMessageElement.hidden = habits.length === 0 || completedCount !== habits.length;
+      progressCountElement.textContent = `${completedCount} из ${habits.length}`;
+      progressTrackElement.setAttribute("aria-valuemax", String(habits.length));
+      progressTrackElement.setAttribute("aria-valuenow", String(completedCount));
+      progressFillElement.style.width = habits.length
+        ? `${(completedCount / habits.length) * 100}%`
+        : "0%";
+    }
+
+    function toggleHabit(id) {
+      habits = habits.map((habit) => {
+        if (habit.id !== id) return habit;
+        const completedDates = habit.completedDates.includes(today)
+          ? habit.completedDates.filter((date) => date !== today)
+          : [...habit.completedDates, today];
+        return { ...habit, completedDates };
+      });
+      saveHabits();
+      render();
+    }
+
+    function deleteHabit(id) {
+      habits = habits.filter((habit) => habit.id !== id);
+      saveHabits();
+      render();
+    }
+
+    formElement.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = inputElement.value.trim();
+      if (!name) return;
+
+      habits.push({
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        name,
+        completedDates: [],
+      });
+      saveHabits();
+      render();
+      inputElement.value = "";
+      inputElement.focus();
+    });
+
+    render();
+  </script>
+</body>
+</html>
